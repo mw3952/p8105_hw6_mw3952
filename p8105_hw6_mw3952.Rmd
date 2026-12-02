@@ -1,0 +1,95 @@
+---
+title: "P8105 Homework 6"
+author: "Meher Walia"
+output: github_document
+---
+
+```{r setup, message = FALSE}
+library(tidyverse)
+library(p8105.datasets)
+library(modelr)
+
+knitr::opts_chunk$set(
+  fig.width = 6,
+  fig.asp = .6,
+  out.width = "90%"
+)
+
+theme_set(theme_minimal() + theme(legend.position = "bottom"))
+
+set.seed(1)
+```
+
+## Problem 1
+
+```{r, message = FALSE}
+homicide_df = 
+  read_csv("./data/homicide-data.csv", na = c("", "NA", "Unknown")) |> 
+  mutate(
+    city_state = str_c(city, ", ", state),
+    resolved = as.numeric(disposition == "Closed by arrest"),
+    victim_age = as.numeric(victim_age)
+  ) |> 
+  filter(
+    !city_state %in% c("Dallas, TX", "Phoenix, AZ", "Kansas City, MO", "Tulsa, AL"),
+    victim_race %in% c("White", "Black")
+  )
+```
+```{r}
+baltimore_df = 
+  homicide_df |> 
+  filter(city_state == "Baltimore, MD")
+
+baltimore_glm = 
+  glm(
+    resolved ~ victim_age + victim_sex + victim_race, 
+    data = baltimore_df, 
+    family = binomial())
+
+baltimore_glm |> 
+  broom::tidy(conf.int = TRUE) |> 
+  mutate(
+    OR = exp(estimate),
+    OR_lower = exp(conf.low),
+    OR_upper = exp(conf.high)
+  ) |> 
+  filter(term == "victim_sexMale") |> 
+  select(term, OR, OR_lower, OR_upper) |> 
+  knitr::kable(digits = 3)
+```
+```{r, warning = FALSE}
+city_results_df = 
+  homicide_df |> 
+  nest(data = -city_state) |> 
+  mutate(
+    models = map(data, \(df) glm(resolved ~ victim_age + victim_sex + victim_race, 
+                                 data = df, family = binomial())),
+    results = map(models, \(x) broom::tidy(x, conf.int = TRUE))
+  ) |> 
+  select(city_state, results) |> 
+  unnest(results) |> 
+  filter(term == "victim_sexMale") |> 
+  mutate(
+    OR = exp(estimate),
+    OR_lower = exp(conf.low),
+    OR_upper = exp(conf.high)
+  ) |> 
+  select(city_state, OR, OR_lower, OR_upper)
+
+city_results_df
+```
+```{r, fig.width = 8, fig.asp = 1.4}
+city_results_df |> 
+  mutate(city_state = fct_reorder(city_state, OR)) |> 
+  ggplot(aes(x = city_state, y = OR)) + 
+  geom_point() + 
+  geom_errorbar(aes(ymin = OR_lower, ymax = OR_upper), width = .3) + 
+  geom_hline(yintercept = 1, linetype = "dashed", color = "red") + 
+  coord_flip() + 
+  theme(axis.text.y = element_text(size = 8)) + 
+  labs(
+    title = "Adjusted odds ratio for solving homicides, male vs female victims",
+    x = "City",
+    y = "Adjusted odds ratio (95% CI)",
+    caption = "Adjusted for victim age and race; dashed line marks OR = 1")
+```

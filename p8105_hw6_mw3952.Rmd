@@ -93,3 +93,64 @@ city_results_df |>
     y = "Adjusted odds ratio (95% CI)",
     caption = "Adjusted for victim age and race; dashed line marks OR = 1")
 ```
+
+## Problem 2
+
+```{r}
+data("weather_df")
+
+weather_df
+```
+```{r}
+weather_central = 
+  weather_df |> 
+  filter(name == "CentralPark_NY")
+
+boot_df = 
+  weather_central |> 
+  modelr::bootstrap(n = 5000) |> 
+  mutate(
+    models = map(strap, \(df) lm(tmax ~ tmin + prcp, data = df)),
+    r_squared = map_dbl(models, \(x) broom::glance(x) |> pull(r.squared)),
+    beta_product = map_dbl(models, \(x) 
+      broom::tidy(x) |> 
+        filter(term %in% c("tmin", "prcp")) |> 
+        pull(estimate) |> 
+        prod())
+  ) |> 
+  select(.id, r_squared, beta_product)
+
+boot_df
+```
+```{r}
+boot_df |> 
+  ggplot(aes(x = r_squared)) + 
+  geom_density() + 
+  labs(
+    title = "Bootstrap distribution of R-squared",
+    x = "R-squared",
+    y = "Density"
+  )
+```
+The bootstrap distribution of R-squared is roughly symmetric and bell-shaped,  centered near 0.913, with most values falling between about 0.89 and 0.93. The 95% confidence interval based on the 2.5% and 97.5% quantiles is (0.8942, 0.9277), so minimum temperature and precipitation together explain roughly 89 to 93 percent of the variability in maximum temperature.
+```{r}
+boot_df |> 
+  ggplot(aes(x = beta_product)) + 
+  geom_density() + 
+  labs(
+    title = "Bootstrap distribution of beta1 * beta2",
+    x = "beta1 * beta2",
+    y = "Density"
+  )
+```
+The bootstrap distribution of the product of the two coefficients peaks just below zero, around -0.0015, and is clearly not symmetric: there is a long thin tail extending to the right past 0.005. The 95% confidence interval is (-0.0051, 0.0012), which includes zero. The skewness comes from the fact that the estimate for tmin is large, positive, and very stable across bootstrap samples, while the estimate for prcp is tiny and changes sign depending on which days land in a given resample. The product is therefore driven almost entirely by the unstable precipitation coefficient, and multiplying by a quantity that straddles zero produces a skewed rather than normal distribution. This also explains why the interval covers zero, indicating that precipitation is not a reliable predictor of maximum temperature once minimum temperature is in the model.
+```{r}
+boot_df |> 
+  summarize(
+    r2_lower = quantile(r_squared, 0.025),
+    r2_upper = quantile(r_squared, 0.975),
+    beta_lower = quantile(beta_product, 0.025),
+    beta_upper = quantile(beta_product, 0.975)
+  ) |> 
+  knitr::kable(digits = 4)
+```

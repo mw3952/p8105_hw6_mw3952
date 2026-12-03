@@ -94,6 +94,16 @@ city_results_df |>
     caption = "Adjusted for victim age and race; dashed line marks OR = 1")
 ```
 
+Most cities have an adjusted odds ratio below 1, meaning that homicides with male 
+victims are less likely to be resolved than those with female victims after 
+adjusting for victim age and race. A small number of cities have point estimates 
+above 1, but these tend to have wide confidence intervals, reflecting smaller 
+numbers of homicides. Many individual confidence intervals cross 1, so the 
+difference is not statistically significant within every city, but the direction 
+is consistent across nearly all of them, which suggests a real pattern rather than 
+noise. The cities with the narrowest intervals are those with the largest numbers 
+of recorded homicides.
+
 ## Problem 2
 
 ```{r}
@@ -132,7 +142,9 @@ boot_df |>
     y = "Density"
   )
 ```
+
 The bootstrap distribution of R-squared is roughly symmetric and bell-shaped,  centered near 0.913, with most values falling between about 0.89 and 0.93. The 95% confidence interval based on the 2.5% and 97.5% quantiles is (0.8942, 0.9277), so minimum temperature and precipitation together explain roughly 89 to 93 percent of the variability in maximum temperature.
+
 ```{r}
 boot_df |> 
   ggplot(aes(x = beta_product)) + 
@@ -143,7 +155,9 @@ boot_df |>
     y = "Density"
   )
 ```
+
 The bootstrap distribution of the product of the two coefficients peaks just below zero, around -0.0015, and is clearly not symmetric: there is a long thin tail extending to the right past 0.005. The 95% confidence interval is (-0.0051, 0.0012), which includes zero. The skewness comes from the fact that the estimate for tmin is large, positive, and very stable across bootstrap samples, while the estimate for prcp is tiny and changes sign depending on which days land in a given resample. The product is therefore driven almost entirely by the unstable precipitation coefficient, and multiplying by a quantity that straddles zero produces a skewed rather than normal distribution. This also explains why the interval covers zero, indicating that precipitation is not a reliable predictor of maximum temperature once minimum temperature is in the model.
+
 ```{r}
 boot_df |> 
   summarize(
